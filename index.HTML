@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Blackjack 21 Pro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/dist/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap');
+
+        :root {
+            --felt-green: #0a5c2b;
+            --felt-dark: #06401d;
+            --gold: #d4af37;
+        }
+
+        body {
+            font-family: 'Poppins', sans-serif;
+            background-color: #1a1a1a;
+            color: white;
+            overflow-x: hidden;
+            margin: 0;
+            height: 100vh;
+        }
+
+        .table-gradient {
+            background: radial-gradient(circle, var(--felt-green) 0%, var(--felt-dark) 100%);
+            box-shadow: inset 0 0 100px rgba(0,0,0,0.5);
+        }
+
+        .card {
+            width: 80px;
+            height: 120px;
+            background: white;
+            border-radius: 8px;
+            display: inline-block;
+            margin: 5px;
+            position: relative;
+            color: black;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.3);
+            transition: transform 0.3s ease, opacity 0.3s ease;
+            animation: dealCard 0.5s ease-out forwards;
+        }
+
+        @keyframes dealCard {
+            from { transform: translateY(-100px) rotate(20deg); opacity: 0; }
+            to { transform: translateY(0) rotate(0); opacity: 1; }
+        }
+
+        .card.red { color: #e74c3c; }
+        .card.black { color: #2c3e50; }
+
+        .card-back {
+            background: linear-gradient(45deg, #8e1b1b 25%, #a52121 25%, #a52121 50%, #8e1b1b 50%, #8e1b1b 75%, #a52121 75%, #a52121 100%);
+            background-size: 20px 20px;
+            border: 4px solid white;
+        }
+
+        .chip {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            border: 4px dashed white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s;
+            user-select: none;
+        }
+
+        .chip:hover:not(.opacity-50) { transform: scale(1.1) rotate(10deg); }
+        .chip:active:not(.opacity-50) { transform: scale(0.9); }
+        
+        .chip-10 { background: #3498db; }
+        .chip-50 { background: #e67e22; }
+        .chip-100 { background: #e74c3c; }
+
+        .btn-action {
+            padding: 12px 24px;
+            border-radius: 30px;
+            font-weight: 600;
+            transition: all 0.2s;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .btn-action:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .modal {
+            background: rgba(0,0,0,0.85);
+            backdrop-filter: blur(5px);
+        }
+
+        .shake {
+            animation: shake 0.5s cubic-bezier(.36,.07,.19,.97) both;
+        }
+
+        @keyframes shake {
+            10%, 90% { transform: translate3d(-1px, 0, 0); }
+            20%, 80% { transform: translate3d(2px, 0, 0); }
+            30%, 50%, 70% { transform: translate3d(-4px, 0, 0); }
+            40%, 60% { transform: translate3d(4px, 0, 0); }
+        }
+
+        @media (max-width: 640px) {
+            .card { width: 65px; height: 95px; }
+            .chip { width: 45px; height: 45px; font-size: 14px; }
+        }
+    </style>
+</head>
+<body class="flex flex-col">
+
+    <!-- Header -->
+    <header class="p-4 bg-black/40 flex justify-between items-center border-b border-white/10">
+        <div class="flex items-center gap-3">
+            <div id="balance-container" class="bg-zinc-800 px-4 py-2 rounded-xl text-white font-bold border border-white/5 flex items-center gap-2">
+                <i class="fas fa-coins text-yellow-400"></i>
+                <span id="balance">1000</span>
+            </div>
+        </div>
+        <div class="flex gap-2">
+            <button onclick="toggleSettings()" class="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center hover:bg-white/20 transition">
+                <i class="fas fa-cog"></i>
+            </button>
+        </div>
+    </header>
+
+    <!-- Game Table -->
+    <main class="flex-grow table-gradient relative flex flex-col items-center justify-center p-4 overflow-hidden">
+        
+        <!-- Dealer Area -->
+        <div id="dealer-area" class="w-full flex flex-col items-center mb-6">
+            <div class="text-xs uppercase tracking-[0.2em] text-white/40 mb-3 font-semibold">Dealer <span id="dealer-score-box" class="bg-black/40 px-2 py-0.5 rounded ml-2 hidden">0</span></div>
+            <div id="dealer-cards" class="flex flex-wrap justify-center min-h-[130px]"></div>
+        </div>
+
+        <!-- Result Status Message -->
+        <div id="message-area" class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-center z-20 pointer-events-none">
+            <h1 id="game-status" class="text-5xl sm:text-7xl font-black text-white drop-shadow-[0_10px_10px_rgba(0,0,0,0.5)] scale-0 transition-transform duration-500 italic uppercase"></h1>
+        </div>
+
+        <!-- Player Area -->
+        <div id="player-area" class="w-full flex flex-col items-center mt-auto mb-6">
+            <div id="player-cards" class="flex flex-wrap justify-center min-h-[130px] mb-4"></div>
+            <div class="text-xs uppercase tracking-[0.2em] text-white/40 mb-2 font-semibold">Pemain <span id="player-score-box" class="bg-black/40 px-2 py-0.5 rounded ml-2">0</span></div>
+        </div>
+
+        <!-- UI Controls -->
+        <div id="ui-container" class="w-full max-w-sm bg-zinc-900/60 backdrop-blur-xl rounded-[2.5rem] p-6 mb-4 border border-white/10 shadow-2xl">
+            
+            <!-- Betting UI -->
+            <div id="betting-ui" class="flex flex-col items-center gap-5">
+                <div class="flex flex-col items-center">
+                    <span class="text-xs text-white/50 uppercase tracking-widest mb-1">Taruhan Saat Ini</span>
+                    <span id="current-bet-display" class="text-3xl font-bold text-yellow-400 tracking-tighter">0</span>
+                </div>
+                
+                <div class="flex gap-4">
+                    <button onclick="addBet(10)" id="chip-10" class="chip chip-10">10</button>
+                    <button onclick="addBet(50)" id="chip-50" class="chip chip-50">50</button>
+                    <button onclick="addBet(100)" id="chip-100" class="chip chip-100">100</button>
+                </div>
+
+                <div class="flex gap-3 w-full">
+                    <button onclick="resetBet()" class="flex-1 py-3 bg-white/5 hover:bg-white/10 rounded-2xl transition font-medium text-sm">Reset</button>
+                    <button id="deal-btn" onclick="startGame()" disabled class="flex-[2] py-3 bg-yellow-600 hover:bg-yellow-500 disabled:bg-zinc-700 disabled:text-white/30 text-white font-bold rounded-2xl transition-all shadow-lg shadow-yellow-900/20 uppercase tracking-wider">Bagi Kartu</button>
+                </div>
+            </div>
+
+            <!-- In-Game Action UI -->
+            <div id="action-ui" class="hidden flex justify-center gap-4">
+                <button id="hit-btn" onclick="hit()" class="btn-action flex-1 bg-blue-600 hover:bg-blue-500 text-white shadow-lg shadow-blue-900/30">Hit</button>
+                <button id="stand-btn" onclick="stand()" class="btn-action flex-1 bg-rose-600 hover:bg-rose-500 text-white shadow-lg shadow-rose-900/30">Stand</button>
+            </div>
+        </div>
+    </main>
+
+    <!-- Settings Overlay -->
+    <div id="settings-modal" class="modal fixed inset-0 z-50 hidden flex items-center justify-center p-6">
+        <div class="bg-zinc-900 w-full max-w-xs rounded-[2rem] p-8 border border-white/10 shadow-2xl">
+            <div class="flex justify-between items-center mb-8">
+                <h2 class="text-xl font-bold">Menu</h2>
+                <button onclick="toggleSettings()" class="text-white/40 hover:text-white transition"><i class="fas fa-times text-lg"></i></button>
+            </div>
+            
+            <div class="space-y-4">
+                <div class="p-4 bg-white/5 rounded-2xl flex justify-between items-center">
+                    <span class="text-sm">Reset Total</span>
+                    <button onclick="fullReset()" class="text-xs px-3 py-1.5 bg-rose-600/20 text-rose-400 border border-rose-500/30 rounded-lg hover:bg-rose-600 hover:text-white transition">RESET</button>
+                </div>
+                <p class="text-[10px] text-center text-white/30 px-4">Game ini secara otomatis menyimpan saldo koin Anda di browser.</p>
+            </div>
+
+            <button onclick="toggleSettings()" class="w-full mt-8 py-3 bg-yellow-600 rounded-2xl font-bold hover:bg-yellow-500 transition">KEMBALI</button>
+        </div>
+    </div>
+
+    <script>
+        // --- State Management ---
+        let deck = [];
+        let playerHand = [];
+        let dealerHand = [];
+        let balance = 1000;
+        let currentBet = 0;
+        let gameOver = false;
+        let isDealerTurn = false;
+
+        const suits = ['hearts', 'diamonds', 'clubs', 'spades'];
+        const values = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+
+        // Elements
+        const balanceEl = document.getElementById('balance');
+        const balanceContainer = document.getElementById('balance-container');
+        const currentBetEl = document.getElementById('current-bet-display');
+        const playerCardsEl = document.getElementById('player-cards');
+        const dealerCardsEl = document.getElementById('dealer-cards');
+        const playerScoreEl = document.getElementById('player-score-box');
+        const dealerScoreEl = document.getElementById('dealer-score-box');
+        const statusEl = document.getElementById('game-status');
+        const bettingUI = document.getElementById('betting-ui');
+        const actionUI = document.getElementById('action-ui');
+        const dealBtn = document.getElementById('deal-btn');
+
+        // Initialize
+        if(localStorage.getItem('bj_balance_v2')) {
+            balance = parseInt(localStorage.getItem('bj_balance_v2'));
+        }
+        updateUI();
+
+        function createDeck() {
+            deck = [];
+            for (let suit of suits) {
+                for (let value of values) {
+                    deck.push({ suit, value });
+                }
+            }
+            // Shuffle (Fisher-Yates)
+            for (let i = deck.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [deck[i], deck[j]] = [deck[j], deck[i]];
+            }
+        }
+
+        function getCardValue(card) {
+            if (['J', 'Q', 'K'].includes(card.value)) return 10;
+            if (card.value === 'A') return 11;
+            return parseInt(card.value);
+        }
+
+        function calculateScore(hand) {
+            let score = 0;
+            let aces = 0;
+            for (let card of hand) {
+                let val = getCardValue(card);
+                if (val === 11) aces++;
+                score += val;
+            }
+            while (score > 21 && aces > 0) {
+                score -= 10;
+                aces--;
+            }
+            return score;
+        }
+
+        function addBet(amount) {
+            if (balance >= amount) {
+                currentBet += amount;
+                balance -= amount;
+                updateUI();
+            } else {
+                // Visual feedback for insufficient funds
+                balanceContainer.classList.add('shake', 'border-rose-500');
+                setTimeout(() => balanceContainer.classList.remove('shake', 'border-rose-500'), 500);
+            }
+        }
+
+        function resetBet() {
+            balance += currentBet;
+            currentBet = 0;
+            updateUI();
+        }
+
+        function updateUI() {
+            balanceEl.innerText = balance.toLocaleString();
+            currentBetEl.innerText = currentBet.toLocaleString();
+            dealBtn.disabled = (currentBet <= 0);
+            
+            // Disable chips that player can't afford
+            document.getElementById('chip-10').classList.toggle('opacity-50', balance < 10);
+            document.getElementById('chip-50').classList.toggle('opacity-50', balance < 50);
+            document.getElementById('chip-100').classList.toggle('opacity-50', balance < 100);
+
+            localStorage.setItem('bj_balance_v2', balance);
+        }
+
+        function renderCard(card, targetEl, isHidden = false) {
+            const cardDiv = document.createElement('div');
+            cardDiv.className = `card ${isHidden ? 'card-back' : ''}`;
+            
+            if (!isHidden) {
+                const isRed = card.suit === 'hearts' || card.suit === 'diamonds';
+                cardDiv.classList.add(isRed ? 'red' : 'black');
+                
+                const suitIcon = {
+                    'hearts': '♥', 'diamonds': '♦', 'clubs': '♣', 'spades': '♠'
+                }[card.suit];
+
+                cardDiv.innerHTML = `
+                    <div class="absolute top-1 left-2 font-bold text-lg leading-tight">${card.value}</div>
+                    <div class="absolute inset-0 flex items-center justify-center text-3xl">${suitIcon}</div>
+                    <div class="absolute bottom-1 right-2 font-bold text-lg rotate-180 leading-tight">${card.value}</div>
+                `;
+            }
+            targetEl.appendChild(cardDiv);
+        }
+
+        function startGame() {
+            if (currentBet <= 0) return;
+            
+            createDeck();
+            playerHand = [deck.pop(), deck.pop()];
+            dealerHand = [deck.pop(), deck.pop()];
+            gameOver = false;
+            isDealerTurn = false;
+
+            bettingUI.classList.add('hidden');
+            actionUI.classList.remove('hidden');
+            statusEl.classList.add('scale-0');
+            dealerScoreEl.classList.add('hidden');
+
+            renderGame();
+            
+            if (calculateScore(playerHand) === 21) {
+                setTimeout(stand, 600);
+            }
+        }
+
+        function renderGame() {
+            playerCardsEl.innerHTML = '';
+            dealerCardsEl.innerHTML = '';
+
+            playerHand.forEach(card => renderCard(card, playerCardsEl));
+            
+            dealerHand.forEach((card, index) => {
+                if (index === 0 && !isDealerTurn) {
+                    renderCard(card, dealerCardsEl, true);
+                } else {
+                    renderCard(card, dealerCardsEl);
+                }
+            });
+
+            playerScoreEl.innerText = calculateScore(playerHand);
+            if (isDealerTurn) {
+                dealerScoreEl.innerText = calculateScore(dealerHand);
+                dealerScoreEl.classList.remove('hidden');
+            }
+        }
+
+        function hit() {
+            if (gameOver) return;
+            playerHand.push(deck.pop());
+            renderGame();
+            
+            if (calculateScore(playerHand) > 21) {
+                endGame('ANDA BUST!', 'lose');
+            }
+        }
+
+        async function stand() {
+            if (gameOver) return;
+            isDealerTurn = true;
+            renderGame();
+
+            while (calculateScore(dealerHand) < 17) {
+                await new Promise(r => setTimeout(r, 600));
+                dealerHand.push(deck.pop());
+                renderGame();
+            }
+
+            const pScore = calculateScore(playerHand);
+            const dScore = calculateScore(dealerHand);
+
+            if (dScore > 21) endGame('DEALER BUST!', 'win');
+            else if (dScore > pScore) endGame('DEALER MENANG!', 'lose');
+            else if (dScore < pScore) endGame('ANDA MENANG!', 'win');
+            else endGame('SERI!', 'draw');
+        }
+
+        function endGame(message, result) {
+            gameOver = true;
+            statusEl.innerText = message;
+            statusEl.classList.remove('scale-0');
+            statusEl.classList.add('scale-100');
+
+            if (result === 'win') {
+                // Blackjack 3:2 payout
+                if (calculateScore(playerHand) === 21 && playerHand.length === 2) {
+                    balance += Math.floor(currentBet * 2.5);
+                } else {
+                    balance += currentBet * 2;
+                }
+            } else if (result === 'draw') {
+                balance += currentBet;
+            }
+
+            currentBet = 0;
+            updateUI();
+
+            setTimeout(() => {
+                actionUI.classList.add('hidden');
+                bettingUI.classList.remove('hidden');
+                
+                // If completely broke, give a gift
+                if (balance < 10) {
+                    setTimeout(giftBalance, 1000);
+                }
+            }, 2000);
+        }
+
+        function giftBalance() {
+            alert("Kasino memberi Anda 100 koin bantuan!");
+            balance = 100;
+            updateUI();
+        }
+
+        function toggleSettings() {
+            document.getElementById('settings-modal').classList.toggle('hidden');
+        }
+
+        function fullReset() {
+            if(confirm("Hapus semua progress dan kembalikan saldo ke 1000?")) {
+                localStorage.clear();
+                balance = 1000;
+                currentBet = 0;
+                updateUI();
+                toggleSettings();
+                location.reload();
+            }
+        }
+    </script>
+</body>
+</html>
